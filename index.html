@@ -19,6 +19,36 @@
       padding: 20px;
       box-sizing: border-box;
     }
+    .api-box {
+      position: fixed;
+      top: 35px;
+      z-index: 999;
+      display: flex;
+      gap: 10px;
+      background: #081224;
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid #00f0ff44;
+    }
+    input {
+      background: #0b1628;
+      border: 1px solid #00f0ff;
+      color: #fff;
+      padding: 12px;
+      border-radius: 8px;
+      width: 190px;
+      font-size: 14px;
+    }
+    button {
+      background: #00f0ff;
+      color: #050a14;
+      border: none;
+      padding: 12px 18px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 14px;
+      cursor: pointer;
+    }
     .core {
       width: 170px;
       height: 170px;
@@ -41,27 +71,18 @@
     }
     #status { margin-top: 25px; font-size: 18px; color: #a0e8ff; min-height: 28px; }
     #reply { margin-top: 12px; font-size: 15px; color: #ffffff; max-width: 90%; }
-    .api-box { position: fixed; bottom: 15px; display: flex; gap: 8px; }
-    input {
-      background: #0b1628; border: 1px solid #00f0ff; color: #fff;
-      padding: 8px 12px; border-radius: 8px; width: 200px;
-    }
-    button {
-      background: #00f0ff; color: #050a14; border: none;
-      padding: 8px 14px; border-radius: 8px; font-weight: bold;
-    }
   </style>
 </head>
 <body>
 
+  <div class="api-box">
+    <input type="text" id="apiKeyInput" placeholder="Gemini API Key paste karein">
+    <button type="button" onclick="saveKey()">Save</button>
+  </div>
+
   <div class="core" onclick="startListening()">J.A.R.V.I.S.</div>
   <div id="status">Tap karke command bolein...</div>
   <div id="reply"></div>
-
-  <div class="api-box">
-    <input type="password" id="apiKeyInput" placeholder="Gemini API Key yahan dalein">
-    <button onclick="saveKey()">Save</button>
-  </div>
 
   <script>
     const statusDiv = document.getElementById("status");
@@ -71,8 +92,17 @@
     apiKeyInput.value = localStorage.getItem("gemini_api_key") || "";
 
     function saveKey() {
-      localStorage.setItem("gemini_api_key", apiKeyInput.value.trim());
-      statusDiv.innerText = "API Key save ho gayi hai.";
+      const val = apiKeyInput.value.trim();
+      if (!val) {
+        statusDiv.innerText = "Pehle API Key paste karein.";
+        return;
+      }
+      localStorage.setItem("gemini_api_key", val);
+      if (window.AndroidControl && window.AndroidControl.saveApiKey) {
+        window.AndroidControl.saveApiKey(val);
+      }
+      statusDiv.innerText = "API Key save ho gayi hai!";
+      replyDiv.innerText = "Ab screen lock par bhi 'Jarvis' bolkar command dein.";
     }
 
     function speak(text) {
@@ -96,7 +126,6 @@
       const command = event.results[0][0].transcript.toLowerCase();
       statusDiv.innerText = "Aap: " + command;
 
-      // Direct Tab Control Commands
       if (command.includes("lock") || command.includes("screen band")) {
         speak("Tab lock kar raha hoon.");
         if (window.AndroidControl) window.AndroidControl.lockScreen();
@@ -125,7 +154,6 @@
         if (window.AndroidControl) window.AndroidControl.pressBack();
       } 
       else {
-        // Baaki sawalon ke liye Gemini AI se jawab lein
         askGemini(command);
       }
     };
@@ -133,7 +161,7 @@
     async function askGemini(prompt) {
       const key = localStorage.getItem("gemini_api_key");
       if (!key) {
-        speak("Pehle neeche apni Gemini API key save karein.");
+        speak("Pehle upar apni Gemini API key save karein.");
         return;
       }
       statusDiv.innerText = "Soch raha hoon...";
