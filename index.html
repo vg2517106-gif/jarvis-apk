@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>J.A.R.V.I.S. Tab A9</title>
+  <style>
+    body {
+      background: #050a14;
+      color: #00f0ff;
+      font-family: 'Segoe UI', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+      text-align: center;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+    .core {
+      width: 170px;
+      height: 170px;
+      border-radius: 50%;
+      border: 4px solid #00f0ff;
+      box-shadow: 0 0 30px #00f0ff, inset 0 0 20px #00f0ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      cursor: pointer;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0% { transform: scale(0.96); box-shadow: 0 0 20px #00f0ff; }
+      50% { transform: scale(1.04); box-shadow: 0 0 45px #00f0ff; }
+      100% { transform: scale(0.96); box-shadow: 0 0 20px #00f0ff; }
+    }
+    #status { margin-top: 25px; font-size: 18px; color: #a0e8ff; min-height: 28px; }
+    #reply { margin-top: 12px; font-size: 15px; color: #ffffff; max-width: 90%; }
+    .api-box { position: fixed; bottom: 15px; display: flex; gap: 8px; }
+    input {
+      background: #0b1628; border: 1px solid #00f0ff; color: #fff;
+      padding: 8px 12px; border-radius: 8px; width: 200px;
+    }
+    button {
+      background: #00f0ff; color: #050a14; border: none;
+      padding: 8px 14px; border-radius: 8px; font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="core" onclick="startListening()">J.A.R.V.I.S.</div>
+  <div id="status">Tap karke command bolein...</div>
+  <div id="reply"></div>
+
+  <div class="api-box">
+    <input type="password" id="apiKeyInput" placeholder="Gemini API Key yahan dalein">
+    <button onclick="saveKey()">Save</button>
+  </div>
+
+  <script>
+    const statusDiv = document.getElementById("status");
+    const replyDiv = document.getElementById("reply");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+
+    apiKeyInput.value = localStorage.getItem("gemini_api_key") || "";
+
+    function saveKey() {
+      localStorage.setItem("gemini_api_key", apiKeyInput.value.trim());
+      statusDiv.innerText = "API Key save ho gayi hai.";
+    }
+
+    function speak(text) {
+      replyDiv.innerText = text;
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'hi-IN';
+      window.speechSynthesis.speak(utter);
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'hi-IN';
+    recognition.continuous = false;
+
+    function startListening() {
+      recognition.start();
+      statusDiv.innerText = "Sun raha hoon...";
+    }
+
+    recognition.onresult = async (event) => {
+      const command = event.results[0][0].transcript.toLowerCase();
+      statusDiv.innerText = "Aap: " + command;
+
+      // Direct Tab Control Commands
+      if (command.includes("lock") || command.includes("screen band")) {
+        speak("Tab lock kar raha hoon.");
+        if (window.AndroidControl) window.AndroidControl.lockScreen();
+      } 
+      else if (command.includes("youtube")) {
+        speak("YouTube khol raha hoon.");
+        if (window.AndroidControl) window.AndroidControl.openApp("com.google.android.youtube");
+      } 
+      else if (command.includes("whatsapp")) {
+        speak("WhatsApp khol raha hoon.");
+        if (window.AndroidControl) window.AndroidControl.openApp("com.whatsapp");
+      } 
+      else if (command.includes("chrome") || command.includes("browser")) {
+        speak("Chrome khol raha hoon.");
+        if (window.AndroidControl) window.AndroidControl.openApp("com.android.chrome");
+      } 
+      else if (command.includes("camera")) {
+        speak("Camera chalu kar raha hoon.");
+        if (window.AndroidControl) window.AndroidControl.openApp("com.sec.android.app.camera");
+      } 
+      else if (command.includes("home")) {
+        speak("Home screen par ja raha hoon.");
+        if (window.AndroidControl) window.AndroidControl.pressHome();
+      } 
+      else if (command.includes("back") || command.includes("peeche")) {
+        if (window.AndroidControl) window.AndroidControl.pressBack();
+      } 
+      else {
+        // Baaki sawalon ke liye Gemini AI se jawab lein
+        askGemini(command);
+      }
+    };
+
+    async function askGemini(prompt) {
+      const key = localStorage.getItem("gemini_api_key");
+      if (!key) {
+        speak("Pehle neeche apni Gemini API key save karein.");
+        return;
+      }
+      statusDiv.innerText = "Soch raha hoon...";
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: "Tum J.A.R.V.I.S. ho. Chhote aur smart Hindi mein jawab do: " + prompt }] }]
+          })
+        });
+        const data = await res.json();
+        const answer = data.candidates[0].content.parts[0].text;
+        speak(answer);
+      } catch (e) {
+        speak("Network ya API key check karein.");
+      }
+    }
+
+    recognition.onerror = () => {
+      statusDiv.innerText = "Dobara tap karke bolein.";
+    };
+  </script>
+</body>
+</html>
