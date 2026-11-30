@@ -5,6 +5,7 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.webkit.*
@@ -23,12 +24,24 @@ class MainActivity : AppCompatActivity() {
         dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
         adminComponent = ComponentName(this, JarvisDeviceAdmin::class.java)
 
-        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+        val perms = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            perms.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        ActivityCompat.requestPermissions(this, perms.toTypedArray(), 1)
 
         if (!dpm.isAdminActive(adminComponent)) {
             val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
             intent.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
             startActivity(intent)
+        }
+
+        // Background Service chalu karein
+        val serviceIntent = Intent(this, JarvisBackgroundService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(serviceIntent)
+        } else {
+            startService(serviceIntent)
         }
 
         val webView = WebView(this)
@@ -47,32 +60,27 @@ class MainActivity : AppCompatActivity() {
         }
 
         webView.addJavascriptInterface(JarvisBridge(), "AndroidControl")
-
         webView.loadUrl("https://vg2517106-gif.github.io/jarvis-apk/")
     }
 
     inner class JarvisBridge {
         @JavascriptInterface
+        fun saveApiKey(key: String) {
+            getSharedPreferences("JarvisPrefs", Context.MODE_PRIVATE)
+                .edit()
+                .putString("gemini_api_key", key)
+                .apply()
+        }
+
+        @JavascriptInterface
         fun lockScreen() {
-            if (dpm.isAdminActive(adminComponent)) {
-                dpm.lockNow()
-            } else {
-                runOnUiThread {
-                    Toast.makeText(this@MainActivity, "Pehle Device Admin ON karein", Toast.LENGTH_SHORT).show()
-                }
-            }
+            if (dpm.isAdminActive(adminComponent)) dpm.lockNow()
         }
 
         @JavascriptInterface
         fun openApp(packageName: String) {
             val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-            if (launchIntent != null) {
-                startActivity(launchIntent)
-            } else {
-                runOnUiThread {
-                    Toast.makeText(this@MainActivity, "App nahi mila", Toast.LENGTH_SHORT).show()
-                }
-            }
+            if (launchIntent != null) startActivity(launchIntent)
         }
 
         @JavascriptInterface
